@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #51 · 扩展 pair 就绪验证 / Extended pair readiness</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; }
+  h1 { font-size: 1.5rem; border-bottom: 2px solid #4f46e5; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; color: #4f46e5; }
+  .en { color: #6b7280; font-size: .92rem; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 1rem 0; }
+  .meta dt { font-weight: 600; }
+  code { background: rgba(127,127,127,.15); padding: .1rem .35rem; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+  th, td { border: 1px solid #cbd5e1; padding: .4rem .6rem; text-align: left; }
+</style>
+</head>
+<body><main>
+<h1>PR #51 · 扩展 pair 就绪验证<br><small lang="en">Extended pair readiness for summer2winter and style_monet</small></h1>
+<dl class="meta">
+  <dt>PR 编号 / PR number</dt><dd>#51</dd>
+  <dt>作者 / Author</dt><dd>谭威（D）</dd>
+  <dt>日期 / Date</dt><dd>2026-12-08</dd>
+  <dt>AI 工具·模型 / AI tool &amp; model</dt><dd>WorkBuddy / DeepSeek-V4.1-Flash</dd>
+</dl>
+
+<h2>一、概述 / Summary</h2>
+<p>本 PR 完成 issue #39：下载并校验 `summer2winter`（126.5 MB）与 `monet2photo`（305.2 MB），跑通 `setup → bench → quality --deep → figures`，并入库小体积证据。两对的界面 `ready` 均变为 `true`。</p>
+<p lang="en">This PR closes issue #39 by validating both extended pairs end-to-end and recording compact evidence. Both pairs now report <code>ready=true</code>.</p>
+
+<h2>二、变更内容 / Changes</h2>
+<table>
+  <tr><th>文件 / File</th><th>改动 / Change</th></tr>
+  <tr><td><code>impl/README.md</code></td><td>更新 §9.6 已知限制，新增 §9.7 扩展 pair 就绪验证结果表。<br>Update limitations and add the readiness result table.</td></tr>
+  <tr><td><code>docs/FINAL_REPORT_NARRATIVE.md</code></td><td>同步 summer/style 的完成状态与口径；style 明确只作边界/负结果。<br>Sync completion status and the negative-result boundary for style_monet.</td></tr>
+  <tr><td><code>impl/artifacts/&lt;pair&gt;/results/</code></td><td>benchmark.json、quality.json、anomalies.json（style 710 例）。<br>Benchmark, quality and anomaly evidence.</td></tr>
+  <tr><td><code>impl/artifacts/&lt;pair&gt;/figures/</code></td><td>E1 样例图、E2 性能图、质量表；850 MB 的 E3 拼图不入库。<br>E1/E2/quality table; the 850 MB E3 sheet is ignored.</td></tr>
+  <tr><td><code>impl/.gitignore</code></td><td>忽略 `artifacts/*/figures/fig_e3_anomalies.png`。<br>Ignore the oversized E3 anomaly sheet.</td></tr>
+</table>
+
+<h2>三、AI 参与披露 / AI Participation Disclosure</h2>
+<ul>
+  <li>工具与模型 / Tool &amp; model：WorkBuddy / DeepSeek-V4.1-Flash。</li>
+  <li>参与范围 / Extent：AI 协助下载/校验数据、定位 Windows 冒号文件名问题、运行 setup/bench/quality/figures、整理结果与文档；用户在 AMD 7745HX 本机执行并核对输出。</li>
+  <li>人工复核 / Human review：作者确认两对方向与图表内容；style_monet 的 710/751 异常保留为负结果。最终人工签核仍待完成。</li>
+  <li lang="en">AI assisted with dataset validation, the Windows filename fix, pipeline runs and documentation. The user executed the runs on the AMD machine and reviewed directions/figures. Final human sign-off is pending.</li>
+</ul>
+
+<h2>四、验证与测试 / Verification &amp; Testing</h2>
+<ul>
+  <li>两个 zip 均通过 <code>zipfile.testzip()</code>；条目数 2740 / 8231。</li>
+  <li>setup：summer 309 输入 / 238 参照；style 751 输入 / 121 参照；IR↔PyTorch max|Δ| ≤0.003 灰度级。</li>
+  <li><code>/api/state</code>：两对 <code>ready=true</code>，quality 分别为 n=309 / 751（real）。</li>
+  <li><code>python -B -X utf8 -m unittest discover -s tests -v</code>：32 项通过。</li>
+  <li>summer：LPIPS 0.0867、Canny 0.728、FID 72.65/76.23、异常 0/309。<br>style：LPIPS 0.2910、Canny 0.398、FID 113.78/129.73、异常 710/751。</li>
+</ul>
+
+<h2>五、风险与已知问题 / Risks &amp; Known Issues</h2>
+<ul>
+  <li>平台为 AMD 7745HX，不能与 i5 主表数字同列比较。</li>
+  <li>style_monet 的 INT8 退化明显，只能作适用边界/负结果，不能作为质量正例。</li>
+  <li>E3 异常拼图 850 MB，仓库不收录；异常清单已入库。</li>
+</ul>
+
+<h2>六、审阅清单 / Reviewer Checklist</h2>
+<ul>
+  <li><input type="checkbox"> 改动理解无误 / Changes are understood</li>
+  <li><input type="checkbox"> 测试通过 / Tests pass</li>
+  <li><input type="checkbox"> AI 产出已人工复核 / AI output manually verified</li>
+</ul>
+</main></body>
+</html>

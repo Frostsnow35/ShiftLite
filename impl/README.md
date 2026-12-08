@@ -439,12 +439,33 @@ FID/KID 参照批自动取 `eval/testB` 全量 140 张真实斑马图。
 
 ### 9.6 已知限制
 
-- `summer2winter` / `style_monet` 的清单已就位，但数据集（126 MB / 291 MB）
-  在本机跨境链路下下载极慢（实测约 40–70 KB/s），**尚未跑通到 benchmark 阶段**；
-  界面里它们的下拉项会显示「未就绪」。
-- 新迁移对的 `quality` 目前只有 **proxy** 指标（`metrics_source: "proxy"`），
-  本机 venv 缺 `torchvision`，跑不了 `--deep`；接入真实感知指标前不得进入正式对比表。
+- `summer2winter` / `style_monet` 已于 2026-12-08 完成数据、权重、IR 与 INT8 就绪；
+  评测集分别为 **309 输入 / 238 参照** 与 **751 输入 / 121 参照**，界面 `ready` 均为 `true`。
+- 新迁移对已接入真实感知指标（LPIPS / Canny / FID / KID）；掩码 IoU、背景 SSIM、
+  类别判别按各自 manifest 关闭，`quality.json` 里会写明 `not_applicable` 原因。
+- **`style_monet` 的 INT8 退化明显**：751 张里 710 张 `ssim_bc < 0.8`，
+  FID B/C = 113.78 / 129.73，不能作为 INT8 质量正例；只作边界/负结果。
 - 深指标字段名已按参照域参数化：FID/KID 键为 `<批>_vs_real_<ref_prefix>`
   （斑马对仍是 `b_vs_real_zebra`，反向对会写成 `b_vs_real_horse`），
   类别判别键改为 `class_discrimination.{target, by_batch}`；
   界面同时兼容旧键 `zebra_discrimination`，已入库的 horse2zebra `quality.json` 无需重跑。
+
+### 9.7 扩展 pair 就绪验证（2026-12-08，AMD Ryzen 7 7745HX）
+
+两对均用官方预训练权重、`setup --subset 300`、`bench`、`quality --deep` 全量跑通。
+**平台为 AMD 7745HX，不是 i5 主表；绝对值不可与 §5 的 i5 数据同列比较。**
+
+| 迁移对 | 输入 / 参照 | A / B / C 延迟 | C/A | LPIPS(b,c) | Canny(b,c) | FID B/C | KID B/C | 异常（ssim_bc<0.8） |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `summer2winter`（夏→冬） | 309 / 238 | 242.8 / 147.8 / 35.9 ms | 6.77× | 0.0867 | 0.7282 | 72.65 / 76.23 | 0.0051 / 0.0087 | 0 / 309 |
+| `style_monet`（照片→莫奈） | 751 / 121 | 294.1 / 161.7 / 37.1 ms | 7.92× | 0.2910 | 0.3976 | 113.78 / 129.73 | 0.0039 / 0.0233 | 710 / 751 |
+
+读法：
+
+- `summer2winter` 的量化退化可控（LPIPS 0.087、Canny 0.728、无异常），可以作为
+  “换域=换配置”的视频演示候选；质量仍低于 horse2zebra 的 i5 主表口径。
+- `style_monet` 能出图（方向为照片→油画，人工核对正确），但 INT8 的纹理/笔触退化
+  远大于 FP32，710/751 超过异常阈值；**不能拿它证明 INT8 质量可接受**，报告应作为
+  负结果与适用边界写，而不是塞进正向结果表。
+- 图表入口：`artifacts/<pair>/figures/fig_e1_samples.png`、`fig_e2_perf.png`、
+  `quality_table.md`；`style_monet` 另有 `fig_e3_anomalies.png`（体积很大，不入库）。

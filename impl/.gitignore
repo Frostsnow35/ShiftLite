@@ -42,6 +42,7 @@ artifacts/*/results/inference/
 artifacts/*/results/quality/
 artifacts/*/results/anomalies/*.png
 artifacts/*/results/_*
+artifacts/*/figures/fig_e3_anomalies.png
 artifacts/*/*.zip
 
 # ── AdaIN 支线产物（issue #32）：IR、出图、报告都不入库 ──
