@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #52 · AMD 7745HX 原机复跑 / AMD benchmark rerun</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; }
+  h1 { font-size: 1.5rem; border-bottom: 2px solid #4f46e5; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; color: #4f46e5; }
+  .en { color: #6b7280; font-size: .92rem; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 1rem 0; }
+  .meta dt { font-weight: 600; }
+  code { background: rgba(127,127,127,.15); padding: .1rem .35rem; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+  th, td { border: 1px solid #cbd5e1; padding: .4rem .6rem; text-align: left; }
+</style>
+</head>
+<body><main>
+<h1>PR #52 · AMD 7745HX 原机复跑<br><small lang="en">AMD 7745HX benchmark rerun for issue #40</small></h1>
+<dl class="meta">
+  <dt>PR 编号 / PR number</dt><dd>#52</dd>
+  <dt>作者 / Author</dt><dd>谭威（D）</dd>
+  <dt>日期 / Date</dt><dd>2026-12-08</dd>
+  <dt>AI 工具·模型 / AI tool &amp; model</dt><dd>WorkBuddy / DeepSeek-V4.1-Flash</dd>
+</dl>
+
+<h2>一、概述 / Summary</h2>
+<p>本 PR 在 AMD Ryzen 7 7745HX 上按“预热 3 轮 + 12 轮计时（丢弃计时首轮）”复跑 horse2zebra 与 zebra2horse，核对旧脚注并更新不一致项。AMD 仍只作脚注，i5-1340P 插电数据是主表。</p>
+<p lang="en">Re-ran both pairs on the AMD 7745HX with 3 warm-up rounds and 12 timed rounds. AMD numbers remain a footnote; the i5-1340P main table is unchanged.</p>
+
+<h2>二、变更内容 / Changes</h2>
+<table>
+  <tr><th>文件 / File</th><th>改动 / Change</th></tr>
+  <tr><td><code>impl/README.md</code></td><td>更新 §9.4 zebra2horse 表与同机 horse2zebra 对照；删除“整体慢约 25%”旧判断。<br>Update §9.4 and remove the stale 25% claim.</td></tr>
+  <tr><td><code>docs/FINAL_REPORT_NARRATIVE.md</code></td><td>多对表 zebra2horse 脚注改为 255.2 / 136.0 / 38.8 ms，6.57×。<br>Update the footnote row.</td></tr>
+  <tr><td><code>impl/artifacts/zebra2horse/results/benchmark.json</code></td><td>用本次复跑结果替换旧 JSON。<br>Replace with the new run.</td></tr>
+  <tr><td><code>docs/experiments/2026-12-08-amd-bench/</code></td><td>新增两份 benchmark JSON 与复跑说明（旧/新对比）。<br>Add both JSONs and the rerun note.</td></tr>
+</table>
+
+<h2>三、AI 参与披露 / AI Participation Disclosure</h2>
+<ul>
+  <li>工具与模型 / Tool &amp; model：WorkBuddy / DeepSeek-V4.1-Flash。</li>
+  <li>参与范围 / Extent：AI 协助备份 i5 基线、执行 benchmark、对比旧/新 JSON、更新文档；用户在 AMD 本机执行并核对。</li>
+  <li>人工复核 / Human review：作者确认 AMD 只作脚注、i5 主表未被覆盖。最终人工签核仍待完成。</li>
+  <li lang="en">AI backed up the i5 baseline, ran the benchmarks, compared old/new JSON and updated docs. The user executed on the AMD machine and reviewed the scope. Final human sign-off is pending.</li>
+</ul>
+
+<h2>四、验证与测试 / Verification &amp; Testing</h2>
+<ul>
+  <li>horse2zebra：A 250.4±10.7 / B 131.3±4.3 / C 36.4±1.3 ms，C/A 6.89×。</li>
+  <li>zebra2horse：A 255.2±3.9 / B 136.0±11.1 / C 38.8±1.6 ms，C/A 6.57×。</li>
+  <li>旧 zebra2horse 值 320.7 / 188.3 / 54.6 ms（5.87×）标准差明显更大；本次值替换旧值，差异在说明中逐项列出。</li>
+  <li>跑 horse2zebra 前备份 <code>impl/artifacts/results/benchmark.json</code>，跑完已恢复；<code>git status</code> 确认该文件无改动。</li>
+</ul>
+
+<h2>五、风险与已知问题 / Risks &amp; Known Issues</h2>
+<ul>
+  <li>AMD 绝对值不能与 i5 主表同列比较；报告/视频引用时必须带平台。</li>
+  <li>本次只复跑 bench，没有重跑 quality；质量数字沿用既有 proxy 记录。</li>
+</ul>
+
+<h2>六、审阅清单 / Reviewer Checklist</h2>
+<ul>
+  <li><input type="checkbox"> 改动理解无误 / Changes are understood</li>
+  <li><input type="checkbox"> 测试通过 / Tests pass</li>
+  <li><input type="checkbox"> AI 产出已人工复核 / AI output manually verified</li>
+</ul>
+</main></body>
+</html>
