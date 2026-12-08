@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #48 · 训练复现 20 epoch 收口 / Training reproduction close-out</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; }
+  h1 { font-size: 1.5rem; border-bottom: 2px solid #4f46e5; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; color: #4f46e5; }
+  .en { color: #6b7280; font-size: .92rem; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 1rem 0; }
+  .meta dt { font-weight: 600; }
+  code { background: rgba(127,127,127,.15); padding: .1rem .35rem; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+  th, td { border: 1px solid #cbd5e1; padding: .4rem .6rem; text-align: left; }
+</style>
+</head>
+<body><main>
+<h1>PR #48 · 训练复现 20 epoch 收口<br><small lang="en">Training reproduction close-out for issue #8</small></h1>
+<dl class="meta">
+  <dt>PR 编号 / PR number</dt><dd>#48</dd>
+  <dt>作者 / Author</dt><dd>谭威（D）</dd>
+  <dt>日期 / Date</dt><dd>2026-12-08</dd>
+  <dt>AI 工具·模型 / AI tool &amp; model</dt><dd>WorkBuddy / DeepSeek-V4.1-Flash</dd>
+</dl>
+
+<h2>一、概述 / Summary</h2>
+<p>本 PR 收口 issue #8 的训练复现：把 20 epoch 实操中暴露的 AMP、断点续训、逐 epoch 快照与 KID 返回值兼容问题补回仓库，并把最终结果以 CSV、曲线和样例图入库。权重与 OpenVINO IR 不入库。</p>
+<p lang="en">This PR closes the implementation gap for issue #8: it adds AMP, resumable checkpoints, per-epoch snapshots and a KID return-type fix, and records the final 20-epoch evidence as small CSV/plot/sample files. Model weights and OpenVINO IR are intentionally not committed.</p>
+
+<h2>二、变更内容 / Changes</h2>
+<table>
+  <tr><th>文件 / File</th><th>改动 / Change</th></tr>
+  <tr><td><code>train/train.py</code></td><td>新增 <code>--amp/--no-amp</code>、<code>--resume</code>、完整 checkpoint、<code>G_AB_every_N.pth</code> 快照、<code>--num-workers</code>、<code>pin_memory</code>；CPU 误开 AMP 时明确报错。<br>AMP, resume, full checkpoints, per-epoch generator snapshots, worker/pin-memory options, and a clear CPU-AMP error.</td></tr>
+  <tr><td><code>train/evaluate.py</code></td><td><code>kid()</code> 返回 <code>{"mean","std",...}</code>，改为取 <code>mean</code>/<code>std</code>，修复原有的字典格式化 TypeError。<br>Handle the KID dictionary return value instead of formatting it as a float.</td></tr>
+  <tr><td><code>train/README.md</code></td><td>修正 404 数据地址与 126 MB 错误尺寸；补 20 epoch 结果、损失表、记录表、运行命令和边界说明。<br>Correct dataset URL/size and document the final 20-epoch results, commands and boundaries.</td></tr>
+  <tr><td><code>train/CycleGAN_smoke.ipynb</code></td><td>同步数据地址、AMP/续训/评测命令。<br>Update dataset URL and AMP/resume/evaluation commands.</td></tr>
+  <tr><td><code>train/results/</code></td><td>20 epoch 损失 CSV、FID/KID 三点、曲线、样例图、续训日志；不含权重。<br>Loss CSV, three FID/KID points, plots, sample image and resume log; no weights.</td></tr>
+</table>
+
+<h2>三、AI 参与披露 / AI Participation Disclosure</h2>
+<ul>
+  <li>工具与模型 / Tool &amp; model：WorkBuddy / DeepSeek-V4.1-Flash。</li>
+  <li>参与范围 / Extent：AI 协助整理 Colab 训练补丁、修复 KID 字典兼容、生成 README/结果目录与审阅说明；20 epoch 训练由用户在免费 Colab T4 上实际执行。</li>
+  <li>人工复核 / Human review：用户确定范围与口径；AI 执行了 py_compile、CPU 1-iter 冒烟、断点续训冒烟、evaluate 小样本冒烟与 notebook JSON 解析。最终人工签核仍待作者完成。</li>
+  <li lang="en">The user set the scope and metric rules. AI prepared the Colab patches, KID compatibility fix, README/results files and this note. The 20-epoch run was executed by the user on a free Colab T4. Automated smoke checks passed; final human sign-off is still pending.</li>
+</ul>
+
+<h2>四、验证与测试 / Verification &amp; Testing</h2>
+<ul>
+  <li><code>python -m py_compile train/train.py train/evaluate.py</code>：通过。</li>
+  <li>CPU 1-iteration 冒烟：<code>--device cpu --no-amp --max-iters 1</code>，损失 CSV 正常落盘，耗时 6 s。</li>
+  <li>断点续训：从 <code>last.pth</code> 恢复，日志显示 <code>resumed ... → epoch 2</code>，继续写 CSV。</li>
+  <li><code>evaluate.py</code> 小样本冒烟：<code>FID=183.94 KID=0.0640 ± 0.0204 (n_gen=10 n_real=140)</code>；仅验证链路，不作为正式结果。</li>
+  <li>正式 20 epoch：ep20 <code>FID=96.114 / KID=0.038273</code>；官方同口径 <code>80.70 / 0.0225</code>。ep17 有反弹，未写成单调下降。</li>
+</ul>
+
+<h2>五、风险与已知问题 / Risks &amp; Known Issues</h2>
+<ul>
+  <li>自训权重仍**不进入** A/B/C 主对照；训练结论单独成表。</li>
+  <li>FID/KID 为 120 张生成 vs 140 张真实，样本量有限；ep17 反弹不能隐去。</li>
+  <li><code>train/results/train.log</code> 是最终 ep13→20 续训日志，不是完整 20 epoch 日志。</li>
+  <li>本地 horse2zebra 压缩包曾 CRC 损坏，正式评测使用 Colab 内重新下载的数据。</li>
+  <li>权重与 IR 未入库，需从训练交付包获取。</li>
+</ul>
+
+<h2>六、审阅清单 / Reviewer Checklist</h2>
+<ul>
+  <li><input type="checkbox"> 改动理解无误 / Changes are understood</li>
+  <li><input type="checkbox"> 测试通过 / Tests pass</li>
+  <li><input type="checkbox"> AI 产出已人工复核 / AI output manually verified</li>
+</ul>
+</main></body>
+</html>

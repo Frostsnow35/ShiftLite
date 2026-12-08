@@ -1,0 +1,11 @@
+device=cuda config={'dataset': 'horse2zebra', 'image_size': 256, 'batch_size': 1, 'lr': 0.0002, 'beta1': 0.5, 'n_epochs': 20, 'n_epochs_decay': 0, 'lambda_cycle': 10.0, 'lambda_identity': 0.5, 'pool_size': 50, 'seed': 20261123, 'note': 'CycleGAN 论文默认超参（256x256，batch=1，Adam 2e-4，100+100 线性衰减）。冒烟可 --n-epochs 1 --max-iters 20。'}
+resumed from /content/runs/exp20/last.pth → epoch 14
+epoch 14/20 it=18676 G_ab=0.531 G_ba=0.410 cyc=(0.147,0.151) D=(0.173,0.144) lr=0.000200 [269s]
+epoch 15/20 it=20010 G_ab=0.529 G_ba=0.424 cyc=(0.145,0.150) D=(0.171,0.144) lr=0.000200 [551s]
+epoch 16/20 it=21344 G_ab=0.539 G_ba=0.419 cyc=(0.144,0.145) D=(0.172,0.139) lr=0.000200 [837s]
+epoch 17/20 it=22678 G_ab=0.543 G_ba=0.429 cyc=(0.143,0.146) D=(0.166,0.138) lr=0.000200 [1122s]
+epoch 18/20 it=24012 G_ab=0.540 G_ba=0.432 cyc=(0.139,0.143) D=(0.169,0.138) lr=0.000200 [1407s]
+epoch 19/20 it=25346 G_ab=0.541 G_ba=0.432 cyc=(0.136,0.142) D=(0.168,0.140) lr=0.000200 [1693s]
+epoch 20/20 it=26680 G_ab=0.543 G_ba=0.434 cyc=(0.134,0.141) D=(0.167,0.139) lr=0.000200 [1980s]
+  saved /content/runs/exp20/G_AB_ep20.pth
+done. losses=/content/runs/exp20/train_losses.csv  elapsed=1993s
