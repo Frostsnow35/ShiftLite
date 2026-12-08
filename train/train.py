@@ -134,7 +134,18 @@ def main():
     ap.add_argument("--n-epochs-decay", type=int, help="覆盖 config（线性衰减期）")
     ap.add_argument("--max-iters", type=int, default=0, help=">0 时提前停（冒烟用）")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    # Colab 免费 T4 上必须的几项：混合精度、断点续训、DataLoader 进程数
+    ap.add_argument("--amp", dest="amp", action="store_true", default=None,
+                    help="混合精度（CUDA 上默认开启）")
+    ap.add_argument("--no-amp", dest="amp", action="store_false")
+    ap.add_argument("--num-workers", type=int, default=2)
+    ap.add_argument("--resume", type=Path, default=None,
+                    help="从 last.pth 续训；省略则自动探测 <out>/last.pth")
+    ap.add_argument("--no-epoch-dump", action="store_true",
+                    help="关闭每 epoch 的 G_AB 单轮快照（默认开启，供断线抢救）")
     args = ap.parse_args()
+    if args.amp is None:
+        args.amp = torch.cuda.is_available()
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     for k in ("n_epochs", "n_epochs_decay"):
@@ -147,12 +158,16 @@ def main():
     random.seed(cfg["seed"])
     torch.manual_seed(cfg["seed"])
     dev = torch.device(args.device)
-    print(f"device={dev} config={cfg}", flush=True)
+    if args.amp and dev.type != "cuda":
+        raise SystemExit("--amp 需要 CUDA；CPU 冒烟请显式加 --no-amp")
+    use_amp = bool(args.amp and dev.type == "cuda")
+    print(f"device={dev} amp={use_amp} config={cfg}", flush=True)
 
     ds = UnpairedImages(args.data_root / "trainA", args.data_root / "trainB",
                         cfg["image_size"])
     dl = DataLoader(ds, batch_size=cfg["batch_size"], shuffle=True,
-                    num_workers=0, drop_last=True)
+                    num_workers=args.num_workers, drop_last=True,
+                    pin_memory=(dev.type == "cuda"))
 
     G_AB, G_BA = build_generator().to(dev), build_generator().to(dev)  # 马→斑马 / 斑马→马
     D_A, D_B = build_discriminator().to(dev), build_discriminator().to(dev)
@@ -165,6 +180,25 @@ def main():
                              lr=cfg["lr"], betas=(cfg["beta1"], 0.999))
     pool_fake_a, pool_fake_b = ImagePool(cfg["pool_size"]), ImagePool(cfg["pool_size"])
 
+    scaler_G = torch.amp.GradScaler("cuda", enabled=use_amp)
+    scaler_D = torch.amp.GradScaler("cuda", enabled=use_amp)
+
+    # ---- 断点续训：Colab 免费层会断，没有续训等于每次重来 ----
+    start_epoch, it, resumed = 1, 0, False
+    ckpt = args.resume or (args.out / "last.pth")
+    if ckpt and Path(ckpt).exists():
+        st = torch.load(ckpt, map_location=dev, weights_only=False)
+        G_AB.load_state_dict(st["G_AB"]); G_BA.load_state_dict(st["G_BA"])
+        D_A.load_state_dict(st["D_A"]); D_B.load_state_dict(st["D_B"])
+        opt_G.load_state_dict(st["opt_G"]); opt_D.load_state_dict(st["opt_D"])
+        scaler_G.load_state_dict(st["scaler_G"]); scaler_D.load_state_dict(st["scaler_D"])
+        pool_fake_a.images = st.get("pool_fake_a", [])
+        pool_fake_b.images = st.get("pool_fake_b", [])
+        start_epoch = int(st["epoch"]) + 1
+        it = int(st.get("it", 0))
+        resumed = True
+        print(f"resumed from {ckpt} → epoch {start_epoch}", flush=True)
+
     def lr_at(epoch: int) -> float:
         """前 n_epochs 恒定，之后线性衰减到 0（论文 100+100）。"""
         if epoch <= cfg["n_epochs"]:
@@ -173,15 +207,15 @@ def main():
         return cfg["lr"] * max(0.0, 1.0 - t)
 
     log_path = args.out / "train_losses.csv"
-    with log_path.open("w", newline="", encoding="utf-8-sig") as f:
-        csv.writer(f).writerow(
-            ["epoch", "iter", "g_ab_gan", "g_ba_gan", "cyc_a", "cyc_b",
-             "idt_a", "idt_b", "d_a", "d_b", "lr"])
+    if not (resumed and log_path.exists()):
+        with log_path.open("w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerow(
+                ["epoch", "iter", "g_ab_gan", "g_ba_gan", "cyc_a", "cyc_b",
+                 "idt_a", "idt_b", "d_a", "d_b", "lr"])
 
-    it = 0
     t0 = time.time()
     total_epochs = cfg["n_epochs"] + cfg["n_epochs_decay"]
-    for epoch in range(1, total_epochs + 1):
+    for epoch in range(start_epoch, total_epochs + 1):
         lr = lr_at(epoch)
         for g in (opt_G, opt_D):
             for param_group in g.param_groups:
@@ -189,34 +223,39 @@ def main():
         ep = dict(g_ab=0., g_ba=0., ca=0., cb=0., ia=0., ib=0., da=0., db=0., n=0)
 
         for real_a, real_b in dl:
-            real_a, real_b = real_a.to(dev), real_b.to(dev)
+            real_a = real_a.to(dev, non_blocking=True)
+            real_b = real_b.to(dev, non_blocking=True)
 
             # ---- 生成器：GAN + 循环一致 + 身份 ----
-            opt_G.zero_grad()
-            fake_b, fake_a = G_AB(real_a), G_BA(real_b)
-            rec_a, rec_b = G_BA(fake_b), G_AB(fake_a)
-            loss_cyc = cyc(rec_a, real_a) * cfg["lambda_cycle"] \
-                + cyc(rec_b, real_b) * cfg["lambda_cycle"]
-            idt_a, idt_b = G_BA(real_a), G_AB(real_b)
-            loss_idt = (cyc(idt_a, real_a) + cyc(idt_b, real_b)) \
-                * cfg["lambda_cycle"] * cfg["lambda_identity"]
-            out_db, out_da = D_B(fake_b), D_A(fake_a)
-            loss_g_ab = gan(out_db, torch.ones_like(out_db))
-            loss_g_ba = gan(out_da, torch.ones_like(out_da))
-            loss_G = loss_g_ab + loss_g_ba + loss_cyc + loss_idt
-            loss_G.backward()
-            opt_G.step()
+            opt_G.zero_grad(set_to_none=True)
+            with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+                fake_b, fake_a = G_AB(real_a), G_BA(real_b)
+                rec_a, rec_b = G_BA(fake_b), G_AB(fake_a)
+                loss_cyc = cyc(rec_a, real_a) * cfg["lambda_cycle"] \
+                    + cyc(rec_b, real_b) * cfg["lambda_cycle"]
+                idt_a, idt_b = G_BA(real_a), G_AB(real_b)
+                loss_idt = (cyc(idt_a, real_a) + cyc(idt_b, real_b)) \
+                    * cfg["lambda_cycle"] * cfg["lambda_identity"]
+                out_db, out_da = D_B(fake_b), D_A(fake_a)
+                loss_g_ab = gan(out_db, torch.ones_like(out_db))
+                loss_g_ba = gan(out_da, torch.ones_like(out_da))
+                loss_G = loss_g_ab + loss_g_ba + loss_cyc + loss_idt
+            scaler_G.scale(loss_G).backward()
+            scaler_G.step(opt_G)
+            scaler_G.update()
 
             # ---- 判别器（经历史池）；目标尺寸跟随 PatchGAN 输出（30×30），不是图像 ----
-            opt_D.zero_grad()
-            d_real_a, d_fake_a = D_A(real_a), D_A(pool_fake_a.query(fake_a))
-            d_real_b, d_fake_b = D_B(real_b), D_B(pool_fake_b.query(fake_b))
-            loss_da = 0.5 * (gan(d_real_a, torch.ones_like(d_real_a))
-                             + gan(d_fake_a, torch.zeros_like(d_fake_a)))
-            loss_db = 0.5 * (gan(d_real_b, torch.ones_like(d_real_b))
-                             + gan(d_fake_b, torch.zeros_like(d_fake_b)))
-            (loss_da + loss_db).backward()
-            opt_D.step()
+            opt_D.zero_grad(set_to_none=True)
+            with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+                d_real_a, d_fake_a = D_A(real_a), D_A(pool_fake_a.query(fake_a))
+                d_real_b, d_fake_b = D_B(real_b), D_B(pool_fake_b.query(fake_b))
+                loss_da = 0.5 * (gan(d_real_a, torch.ones_like(d_real_a))
+                                 + gan(d_fake_a, torch.zeros_like(d_fake_a)))
+                loss_db = 0.5 * (gan(d_real_b, torch.ones_like(d_real_b))
+                                 + gan(d_fake_b, torch.zeros_like(d_fake_b)))
+            scaler_D.scale(loss_da + loss_db).backward()
+            scaler_D.step(opt_D)
+            scaler_D.update()
 
             ep["g_ab"] += loss_g_ab.item(); ep["g_ba"] += loss_g_ba.item()
             ep["ca"] += cyc(rec_a, real_a).item(); ep["cb"] += cyc(rec_b, real_b).item()
@@ -237,10 +276,24 @@ def main():
               f"D=({row[8]:.3f},{row[9]:.3f}) lr={lr:.6f} "
               f"[{time.time() - t0:.0f}s]", flush=True)
 
-        if epoch % 10 == 0 or args.max_iters:
+        # 每 epoch 存完整状态（G/D/优化器/缩放器/历史池），Colab 断线可续训
+        torch.save({
+            "epoch": epoch, "it": it,
+            "G_AB": G_AB.state_dict(), "G_BA": G_BA.state_dict(),
+            "D_A": D_A.state_dict(), "D_B": D_B.state_dict(),
+            "opt_G": opt_G.state_dict(), "opt_D": opt_D.state_dict(),
+            "scaler_G": scaler_G.state_dict(), "scaler_D": scaler_D.state_dict(),
+            "pool_fake_a": pool_fake_a.images, "pool_fake_b": pool_fake_b.images,
+            "cfg": cfg,
+        }, args.out / "last.pth")
+        if epoch % 10 == 0 or args.max_iters or epoch == total_epochs:
             ck = args.out / f"G_AB_ep{epoch}.pth"
             torch.save(G_AB.state_dict(), ck)
             print(f"  saved {ck}", flush=True)
+        # 每个 epoch 都留一份生成器（35 MB）：Colab 会话随时会被回收，
+        # last.pth（322 MB）来不及回传，小文件可以逐轮抢下来。
+        if not args.no_epoch_dump:
+            torch.save(G_AB.state_dict(), args.out / f"G_AB_every_{epoch}.pth")
         if args.max_iters and it >= args.max_iters:
             print("max-iters reached, smoke stop", flush=True)
             break

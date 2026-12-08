@@ -69,8 +69,14 @@ def main():
 
     f_fake = inception_features(fake_b)
     f_real = inception_features(real_b)
-    fid_v, kid_v = fid(f_fake, f_real), kid(f_fake, f_real)
-    print(f"FID={fid_v:.2f}  KID={kid_v:.4f}  (n_gen={len(fake_b)} n_real={len(real_b)})")
+    fid_v = fid(f_fake, f_real)
+    kid_raw = kid(f_fake, f_real)
+    # core.metrics_deep.kid 返回 {"mean","std",...}，不是纯浮点数
+    kid_v = kid_raw["mean"] if isinstance(kid_raw, dict) else kid_raw
+    kid_s = kid_raw.get("std") if isinstance(kid_raw, dict) else None
+    print(f"FID={fid_v:.2f}  KID={kid_v:.4f}"
+          + (f" ± {kid_s:.4f}" if kid_s is not None else "")
+          + f"  (n_gen={len(fake_b)} n_real={len(real_b)})")
 
     args.curve.parent.mkdir(parents=True, exist_ok=True)
     new = not args.curve.exists()
