@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import sys
 import time
 import urllib.request
@@ -402,6 +403,18 @@ def prepare_samples(n_horse: int = N_SAMPLE_HORSE, n_zebra: int = N_SAMPLE_ZEBRA
     return used
 
 
+def _safe_filename(name: str) -> str:
+    """把 zip 条目名转成 Windows 可落盘的文件名。
+
+    summer2winter / monet2photo 的测试图用拍摄时间命名，文件名里带冒号
+    （如 ``2010-09-07 12:23:20.jpg``）；冒号在 Windows 上是非法字符，
+    直接 write_bytes 会抛 OSError，导致评测集写出 0 张。
+    """
+    base = Path(name).name
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", base).strip(" .")
+    return cleaned or "image.jpg"
+
+
 def _extract_eval_sets(z, skipped: list[str], zip_name: str) -> tuple[int, int]:
     """从已打开的数据集 zip 解压完整评测集（方案 §4）。
 
@@ -422,13 +435,19 @@ def _extract_eval_sets(z, skipped: list[str], zip_name: str) -> tuple[int, int]:
     n_a = n_b = 0
     for name in inp:
         try:
-            (EVAL_IN / Path(name).name).write_bytes(z.read(name))
+            dst = EVAL_IN / _safe_filename(name)
+            if dst.exists():
+                dst = EVAL_IN / f"{dst.stem}_{n_a:04d}{dst.suffix}"
+            dst.write_bytes(z.read(name))
             n_a += 1
         except Exception as e:
             skipped.append(f"{name}（{type(e).__name__}）")
     for name in ref:
         try:
-            (EVAL_REF / Path(name).name).write_bytes(z.read(name))
+            dst = EVAL_REF / _safe_filename(name)
+            if dst.exists():
+                dst = EVAL_REF / f"{dst.stem}_{n_b:04d}{dst.suffix}"
+            dst.write_bytes(z.read(name))
             n_b += 1
         except Exception as e:
             skipped.append(f"{name}（{type(e).__name__}）")
