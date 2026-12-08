@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #49 · 同步 #15/#20 完成状态 / Sync completed status</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; }
+  h1 { font-size: 1.5rem; border-bottom: 2px solid #4f46e5; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; color: #4f46e5; }
+  .en { color: #6b7280; font-size: .92rem; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 1rem 0; }
+  .meta dt { font-weight: 600; }
+  code { background: rgba(127,127,127,.15); padding: .1rem .35rem; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+  th, td { border: 1px solid #cbd5e1; padding: .4rem .6rem; text-align: left; }
+</style>
+</head>
+<body><main>
+<h1>PR #49 · 同步 #15/#20 完成状态<br><small lang="en">Sync completed questionnaire and review status</small></h1>
+<dl class="meta">
+  <dt>PR 编号 / PR number</dt><dd>#49</dd>
+  <dt>作者 / Author</dt><dd>谭威（D）</dd>
+  <dt>日期 / Date</dt><dd>2026-12-08</dd>
+  <dt>AI 工具·模型 / AI tool &amp; model</dt><dd>WorkBuddy / DeepSeek-V4.1-Flash</dd>
+</dl>
+
+<h2>一、概述 / Summary</h2>
+<p>本 PR 只同步文档口径：把 `docs/FINAL_REPORT_NARRATIVE.md` 中“问卷尚未收集”“85 张 pending”的过期表述改为已完成状态，避免期末报告、视频和 PPT 继续引用旧信息。</p>
+<p lang="en">This docs-only PR updates the final-report narrative so the completed questionnaire (#15) and cleared 85-image review backlog (#20) are described accurately. No code or experiment numbers change.</p>
+
+<h2>二、变更内容 / Changes</h2>
+<table>
+  <tr><th>文件 / File</th><th>改动 / Change</th></tr>
+  <tr><td><code>docs/FINAL_REPORT_NARRATIVE.md</code></td><td>§六改为“约束与当前状态”；#15 写明 4 人 × 30 对盲评、四项 p=0.627–0.928、未检测到显著差异；#20 写明待办清零，但保留“不得写成全部通过”的边界。<br>Update the constraints section with completed #15/#20 status and the same statistical caveats.</td></tr>
+</table>
+
+<h2>三、AI 参与披露 / AI Participation Disclosure</h2>
+<ul>
+  <li>工具与模型 / Tool &amp; model：WorkBuddy / DeepSeek-V4.1-Flash。</li>
+  <li>参与范围 / Extent：AI 根据已合并的问卷结果与 #20 复核记录改写文档状态；未新增或修改任何实验数字。</li>
+  <li>人工复核 / Human review：作者确认口径；“未检测到显著差异 ≠ 等价”的限制保留。最终人工签核仍待完成。</li>
+  <li lang="en">AI updated the status text from already-merged questionnaire and review evidence. No new numbers were introduced. Final human sign-off is pending.</li>
+</ul>
+
+<h2>四、验证与测试 / Verification &amp; Testing</h2>
+<ul>
+  <li><code>git diff --check</code>：通过。</li>
+  <li>全文检索：不再出现“问卷尚未收集真人打分”“85 张 pending”旧句。</li>
+  <li>本 PR 只改 1 个 Markdown 文件，不触发代码/模型测试。</li>
+</ul>
+
+<h2>五、风险与已知问题 / Risks &amp; Known Issues</h2>
+<ul>
+  <li>主观结论仍受样本量与同分影响（有效对 n_used=2–11），只能写“未检测到显著差异”。</li>
+  <li>#39 两个扩展 pair 数据集尚未就绪，因此本文档仍不把它们写进结果表；完成后需再补一行状态。</li>
+</ul>
+
+<h2>六、审阅清单 / Reviewer Checklist</h2>
+<ul>
+  <li><input type="checkbox"> 改动理解无误 / Changes are understood</li>
+  <li><input type="checkbox"> 测试通过 / Tests pass</li>
+  <li><input type="checkbox"> AI 产出已人工复核 / AI output manually verified</li>
+</ul>
+</main></body>
+</html>
