@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #50 · 数据集文件名 Windows 兼容 / Windows-safe dataset filenames</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; }
+  h1 { font-size: 1.5rem; border-bottom: 2px solid #4f46e5; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; color: #4f46e5; }
+  .en { color: #6b7280; font-size: .92rem; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 1rem 0; }
+  .meta dt { font-weight: 600; }
+  code { background: rgba(127,127,127,.15); padding: .1rem .35rem; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+  th, td { border: 1px solid #cbd5e1; padding: .4rem .6rem; text-align: left; }
+</style>
+</head>
+<body><main>
+<h1>PR #50 · 数据集文件名 Windows 兼容<br><small lang="en">Windows-safe dataset filenames for extended pairs</small></h1>
+<dl class="meta">
+  <dt>PR 编号 / PR number</dt><dd>#50</dd>
+  <dt>作者 / Author</dt><dd>谭威（D）</dd>
+  <dt>日期 / Date</dt><dd>2026-12-08</dd>
+  <dt>AI 工具·模型 / AI tool &amp; model</dt><dd>WorkBuddy / DeepSeek-V4.1-Flash</dd>
+</dl>
+
+<h2>一、概述 / Summary</h2>
+<p>修复扩展 pair 在 Windows 上评测集写出 0 张的问题。`summer2winter` / `monet2photo` 的测试图以拍摄时间命名，文件名含冒号；Windows 直接落盘会触发 `OSError`，导致 `eval/input` 与 `eval/ref` 为空。</p>
+<p lang="en">Fix the zero-image evaluation export on Windows. The extended pairs use timestamp filenames containing colons, which are invalid on Windows and caused `OSError` during extraction.</p>
+
+<h2>二、变更内容 / Changes</h2>
+<table>
+  <tr><th>文件 / File</th><th>改动 / Change</th></tr>
+  <tr><td><code>impl/cli.py</code></td><td>新增 <code>_safe_filename()</code>：替换 Windows 非法字符、清理尾部点/空格、处理重名；<code>_extract_eval_sets()</code> 改用安全文件名。</td></tr>
+  <tr><td><code>impl/tests/test_cli_filenames.py</code></td><td>新增 5 项回归测试：冒号、Windows 非法字符、正常名、尾部点/空格、空名回退。</td></tr>
+</table>
+
+<h2>三、AI 参与披露 / AI Participation Disclosure</h2>
+<ul>
+  <li>工具与模型 / Tool &amp; model：WorkBuddy / DeepSeek-V4.1-Flash。</li>
+  <li>参与范围 / Extent：AI 定位 `OSError` 根因、实现文件名清洗并补测试；用户在 Windows 上实际运行 setup 验证。</li>
+  <li>人工复核 / Human review：作者确认修复不改变 zip 原始字节与指标口径。最终人工签核仍待完成。</li>
+</ul>
+
+<h2>四、验证与测试 / Verification &amp; Testing</h2>
+<ul>
+  <li><code>python -m unittest discover -s tests -p test_cli_filenames.py -v</code>：5 项通过。</li>
+  <li>修复后重跑 <code>cli.py setup --pair summer2winter</code>：评测集从 <b>0 / 0</b> 变为 <b>输入批 309 张 / 参照批 238 张</b>。</li>
+  <li>summer2winter zip 完整性校验通过（2740 个文件条目）。</li>
+</ul>
+
+<h2>五、风险与已知问题 / Risks &amp; Known Issues</h2>
+<ul>
+  <li>文件名清洗后若发生重名，会追加序号；不改变内容与顺序语义。</li>
+  <li>`monet2photo` 尚未在本 PR 内完整 setup，但其测试图命名规则相同，修复逻辑通用。</li>
+</ul>
+
+<h2>六、审阅清单 / Reviewer Checklist</h2>
+<ul>
+  <li><input type="checkbox"> 改动理解无误 / Changes are understood</li>
+  <li><input type="checkbox"> 测试通过 / Tests pass</li>
+  <li><input type="checkbox"> AI 产出已人工复核 / AI output manually verified</li>
+</ul>
+</main></body>
+</html>
