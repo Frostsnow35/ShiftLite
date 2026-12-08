@@ -19,8 +19,8 @@ pre { overflow-x:auto; padding:1rem; background:rgba(127,127,127,.12); } @media 
 </style>
 </head>
 <body><main>
-<h1>PR #45 · T8 独立运行副本、E4 迁移对隔离与 E3 质量展示<br><small lang="en">Portable runtime, pair-specific E4 results and consistent E3 reporting</small></h1>
-<dl class="meta"><dt>作者 / Author</dt><dd>camdies</dd><dt>日期 / Date</dt><dd>2026-11-24</dd><dt>候选代码 / Code reviewed</dt><dd><code>fix/T8-start-prob @ b77c3f5</code></dd><dt>目标 / Target</dt><dd><a href="https://github.com/Frostsnow35/ShiftLite/pull/45">Frostsnow35/ShiftLite #45</a></dd></dl>
+<h1>PR #47 · T8 独立运行副本、E4 迁移对隔离与 E3 质量展示<br><small lang="en">Portable runtime, pair-specific E4 results and consistent E3 reporting</small></h1>
+<dl class="meta"><dt>作者 / Author</dt><dd>camdies</dd><dt>日期 / Date</dt><dd>2026-11-24</dd><dt>候选代码 / Code reviewed</dt><dd><code>fix/T8-start-prob @ b77c3f5</code></dd><dt>目标 / Target</dt><dd><a href="https://github.com/Frostsnow35/ShiftLite/pull/47">Frostsnow35/ShiftLite #47</a></dd></dl>
 <h2>一、概述 / Summary</h2>
 <p>伙伴可以从仓库复制运行所需源码和配置，在独立目录保存自己的模型与结果。切换迁移对后，E4 展示该对的层间结果，E3 的网页、实验进度卡片和导表按同一口径解释有效批次、缺失项与指标开关。</p>
 <p lang="en">The launcher builds a separate runtime while preserving local models and results across resynchronization. E4 reads layer data for the selected pair. E3 retains usable classification batches and explains missing or disabled metrics across the web panel, progress card and Markdown export.</p>
